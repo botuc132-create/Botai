@@ -1,5 +1,8 @@
+import os
 from pathlib import Path
 from claude_agent_sdk import ClaudeAgentOptions, query
+
+from config import settings
 
 SYSTEM_RULES = """
 You are a careful software maintenance agent working only inside the supplied project directory.
@@ -14,6 +17,34 @@ For Android projects, inspect Gradle files and available SDK first. If build pre
 At the end, summarize changed files, tests/build commands actually run, and any remaining issues.
 """.strip()
 
+
+def _build_agent_env() -> dict[str, str]:
+    env = dict(os.environ)
+
+    if settings.anthropic_api_key:
+        env["ANTHROPIC_API_KEY"] = settings.anthropic_api_key
+
+    if settings.anthropic_auth_token:
+        env["ANTHROPIC_AUTH_TOKEN"] = settings.anthropic_auth_token
+
+    if settings.anthropic_base_url:
+        env["ANTHROPIC_BASE_URL"] = settings.anthropic_base_url
+
+    if settings.anthropic_model:
+        env["ANTHROPIC_MODEL"] = settings.anthropic_model
+
+    if settings.anthropic_default_haiku_model:
+        env["ANTHROPIC_DEFAULT_HAIKU_MODEL"] = settings.anthropic_default_haiku_model
+
+    if settings.anthropic_default_sonnet_model:
+        env["ANTHROPIC_DEFAULT_SONNET_MODEL"] = settings.anthropic_default_sonnet_model
+
+    if settings.anthropic_default_opus_model:
+        env["ANTHROPIC_DEFAULT_OPUS_MODEL"] = settings.anthropic_default_opus_model
+
+    return env
+
+
 async def run_agent_task(workspace: Path, user_prompt: str) -> str:
     options = ClaudeAgentOptions(
         cwd=str(workspace),
@@ -21,6 +52,7 @@ async def run_agent_task(workspace: Path, user_prompt: str) -> str:
         permission_mode="acceptEdits",
         system_prompt={"type": "custom", "prompt": SYSTEM_RULES},
         max_turns=35,
+        env=_build_agent_env(),
     )
     chunks = []
     async for message in query(
